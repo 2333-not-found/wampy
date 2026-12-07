@@ -66,6 +66,7 @@ include_directories(
         sound_service_fw/
         src/util/
         src/
+        src/video_player/    # ✅ 新增：方便包含 video_player.h
 )
 
 set(GLFW_BUILD_WAYLAND false)
@@ -79,6 +80,7 @@ if (DESKTOP EQUAL 1)
 endif ()
 
 add_subdirectory(libs/glfw)
+add_subdirectory(libs/ffmpeg)
 
 set(ZLIB_BUILD_EXAMPLES FALSE)
 add_subdirectory(libs/zlib)
@@ -127,6 +129,8 @@ add_executable(${PROJECT_NAME}
         ${PROTOBUF_SOURCE}
         src/implot_widgets.cpp
         src/skin/fm.cpp
+        src/video_player/video_player.cpp    # ✅ 修正：videoplayer → video_player
+        src/skin/videoplayer.cpp              # ✅ 新增：UI 标签页实现
         src/skin/volumeTables.cpp
         src/skin/dac.cpp
         src/skin/cassette.cpp
@@ -204,6 +208,8 @@ find_package(ICU REQUIRED COMPONENTS data i18n uc)
 target_link_libraries(${PROJECT_NAME} "${ICU_DATA_LIBRARIES}" "${ICU_LIBRARIES}")
 
 target_link_libraries(${PROJECT_NAME} m)
+
+target_link_libraries(${PROJECT_NAME} ffmpeg)
 
 add_custom_target(version
         ${CMAKE_COMMAND} -D SRC=${CMAKE_SOURCE_DIR}/src/Version.h.in

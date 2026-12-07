@@ -56,16 +56,16 @@ void Skin::Misc() {
 
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        if (isWalkmanOne) {
-            ImGui::BeginDisabled();
-            ImGui::Checkbox(gettext("Show time"), &alwaysFalse);
-            ImGui::EndDisabled();
-        } else {
+        // if (isWalkmanOne) {
+        //     ImGui::BeginDisabled();
+        //     ImGui::Checkbox(gettext("Show time"), &alwaysFalse);
+        //     ImGui::EndDisabled();
+        // } else {
             if (ImGui::Checkbox(gettext("Show time"), &config->features.showTime)) {
                 config->Save();
                 connector->FeatureShowTime(config->features.showTime);
             }
-        }
+        // }
 
         ImGui::TableNextColumn();
         ImGui::TableNextColumn();

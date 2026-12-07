@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: wampy 1.0\n"
 "Report-Msgid-Bugs-To: unknown.at.github@yandex.com\n"
-"POT-Creation-Date: 2025-12-26 09:48+0300\n"
+"POT-Creation-Date: 2026-05-23 19:09+0800\n"
 "PO-Revision-Date: 2025-12-26 09:20+0300\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -204,25 +204,33 @@ msgstr "失敗"
 msgid "Loaded"
 msgstr "已加載"
 
-#: ../src/skin/debug.cpp:5 ../src/skin/misc.cpp:184
+#: ../src/skin/debug.cpp:12 ../src/skin/misc.cpp:184
 msgid "Debug"
 msgstr "除錯"
 
-#: ../src/skin/debug.cpp:7
+#: ../src/skin/debug.cpp:14
 msgid "Skin debug"
 msgstr "外觀除錯"
 
-#: ../src/skin/debug.cpp:16
+#: ../src/skin/debug.cpp:21
 msgid "Start ADB daemon (next boot)"
 msgstr "啟動 ADB 守護程式 (下次啟動)"
 
-#: ../src/skin/debug.cpp:22
+#: ../src/skin/debug.cpp:24
 msgid "Create log file"
 msgstr "建立日志文件"
 
 #: ../src/skin/debug.cpp:27
 msgid "Limit fps"
 msgstr "限制幀數"
+
+#: ../src/skin/debug.cpp:108
+msgid "Collect System Info"
+msgstr ""
+
+#: ../src/skin/debug.cpp:137
+msgid "System Information"
+msgstr ""
 
 #: ../src/skin/eq.cpp:13 ../src/skin/eqPerSong.cpp:279
 #: ../src/skin/volumeTables.cpp:868 ../src/skin.cpp:339 ../src/skin.cpp:352
@@ -241,8 +249,8 @@ msgstr "選擇濾波器"
 msgid "Filter"
 msgstr "濾波器"
 
-#: ../src/skin/eq.cpp:137 ../src/skin/eq.cpp:142 ../src/skin.cpp:371
-#: ../src/skin.cpp:406
+#: ../src/skin/eq.cpp:137 ../src/skin/eq.cpp:142 ../src/skin.cpp:377
+#: ../src/skin.cpp:412
 msgid "Misc"
 msgstr "雜項"
 
@@ -513,7 +521,7 @@ msgstr "超大封面"
 msgid "Removed!"
 msgstr "已移除！"
 
-#: ../src/skin/misc.cpp:61 ../src/skin/misc.cpp:64
+#: ../src/skin/misc.cpp:64
 msgid "Show time"
 msgstr "顯示時間"
 
@@ -564,6 +572,126 @@ msgstr "第三方授權"
 #: ../src/skin/misc.cpp:203
 msgid "Website / Donate"
 msgstr "網站 / 捐贈"
+
+#: ../src/skin/videoplayer.cpp:320
+#, fuzzy
+msgid "✓ Auto-loaded"
+msgstr "✓ 已加載 "
+
+#: ../src/skin/videoplayer.cpp:324
+#, fuzzy
+msgid "✗ Auto-load failed"
+msgstr "失敗"
+
+#: ../src/skin/videoplayer.cpp:349
+msgid "Disable frameskip"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:355
+msgid "Disable audio control"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:363
+msgid "Show debug info"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:368
+msgid "Manual Select"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:382
+msgid "Disable frame delay"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:389
+msgid "Decode only (no render)"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:404
+msgid "Auto Decode-Only (lag >150ms)"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:413
+msgid "Requires frameskip to be enabled"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:425
+msgid ""
+"Currently skipping rendering to catch up\n"
+"diff < -150ms"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:434
+msgid "Force CPU (sws_scale)"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:439
+msgid "Takes effect on next Load"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:449
+msgid "Video Explorer:"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:455
+msgid "(Not set)"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:468
+msgid "Browse"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:492 ../src/skin/videoplayer.cpp:500
+msgid "Video Explorer"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:505
+msgid "Current Path:"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:580
+#, fuzzy
+msgid "Selected:"
+msgstr "選擇濾波器"
+
+#: ../src/skin/videoplayer.cpp:593
+msgid "No file selected"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:612
+msgid "Current audio:"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:614
+msgid "(No audio)"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:618
+msgid "Current video:"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:633
+msgid "(No video)"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:652 ../src/skin/videoplayer.cpp:672
+#, fuzzy
+msgid "Load Video"
+msgstr "加載外觀"
+
+#: ../src/skin/videoplayer.cpp:656
+#, fuzzy
+msgid "✓ Loaded"
+msgstr "✓ 已加載 "
+
+#: ../src/skin/videoplayer.cpp:666
+#, fuzzy
+msgid "✗ Failed"
+msgstr "失敗"
+
+#: ../src/skin/videoplayer.cpp:836
+msgid "Sync offset (ms):"
+msgstr ""
 
 #: ../src/skin/volumeTables.cpp:211 ../src/skin/volumeTables.cpp:447
 #: ../src/skin/volumeTables.cpp:654
@@ -849,31 +977,31 @@ msgstr "置中"
 msgid "✓ Loaded "
 msgstr "✓ 已加載 "
 
-#: ../src/skin.cpp:372 ../src/skin.cpp:389
+#: ../src/skin.cpp:378 ../src/skin.cpp:395
 msgid "Skin"
 msgstr "外觀"
 
-#: ../src/skin.cpp:373 ../src/skin.cpp:412
+#: ../src/skin.cpp:379 ../src/skin.cpp:418
 msgid "Close"
 msgstr "關閉"
 
-#: ../src/skin.cpp:428
+#: ../src/skin.cpp:434
 msgid "Skin:"
 msgstr "外觀："
 
-#: ../src/skin.cpp:433
+#: ../src/skin.cpp:439
 msgid "Cassette"
 msgstr "卡式帶"
 
-#: ../src/skin.cpp:437
+#: ../src/skin.cpp:443
 msgid "DigiClock"
 msgstr "數字時鐘"
 
-#: ../src/skin.cpp:446
+#: ../src/skin.cpp:452
 msgid "Set as active"
 msgstr "設為動態外觀"
 
-#: ../src/skin.cpp:681
+#: ../src/skin.cpp:690
 msgid "Remove Wampy logs ("
 msgstr "移除 Wampy 日誌 ("
 
@@ -896,6 +1024,6 @@ msgstr "高音"
 msgid "invalid filter"
 msgstr "無效的濾波器"
 
-#: ../src/skin.h:55
+#: ../src/skin.h:57
 msgid "Change enqueued"
 msgstr "變更已排程"

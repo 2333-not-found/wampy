@@ -49,11 +49,11 @@ std::string dumpDir = "/contents/wampy/log";
 
 #define TARGET_FPS 24
 
-static void glfw_error_callback(int error, const char *description) { DLOG("Glfw Error %d: %s\n", error, description); }
+static void glfw_error_callback(int error, const char* description) { DLOG("Glfw Error %d: %s\n", error, description); }
 
-void drawCallback(const ImDrawList *dl, const ImDrawCmd *cmd) {
+void drawCallback(const ImDrawList* dl, const ImDrawCmd* cmd) {
     //    printf("cliprect %f %f %f %f\n", cmd->ClipRect.x, cmd->ClipRect.y, cmd->ClipRect.z, cmd->ClipRect.w);
-    auto newCmd = (ImDrawCmd *)cmd;
+    auto newCmd = (ImDrawCmd*)cmd;
 
     ImVec2 clip_min((newCmd->ClipRect.x - 0) * 1, (newCmd->ClipRect.y - 0) * 1);
     ImVec2 clip_max((newCmd->ClipRect.z - 0) * 1, (newCmd->ClipRect.w - 0) * 1);
@@ -104,9 +104,9 @@ void drawCallback(const ImDrawList *dl, const ImDrawCmd *cmd) {
     //    glUniform2f((GLint) uv, 0.01f, 0.5f);
 }
 
-GLFWwindow *CreateWindow() {
+GLFWwindow* CreateWindow() {
     glfwSetErrorCallback(glfw_error_callback);
-    const char *title;
+    const char* title;
 #ifdef DESKTOP
     DLOG("running on desktop\n");
     glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
@@ -132,12 +132,12 @@ GLFWwindow *CreateWindow() {
     glfwWindowHint(GLFW_CONTEXT_CREATION_API, GLFW_EGL_CONTEXT_API);
     glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API);
 #ifdef DESKTOP
-    GLFWmonitor *monitor = nullptr;
+    GLFWmonitor* monitor = nullptr;
 #else
     glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
     glfwWindowHint(GLFW_MAXIMIZED, GLFW_TRUE);
     glfwWindowHint(GLFW_FOCUSED, GLFW_TRUE);
-    GLFWmonitor *monitor = glfwGetPrimaryMonitor();
+    GLFWmonitor* monitor = glfwGetPrimaryMonitor();
 #endif
 
     DLOG("monitor is %p\n", monitor);
@@ -150,7 +150,7 @@ GLFWwindow *CreateWindow() {
         screenMode.y = (float)vmode->height;
     }
 
-    GLFWwindow *window = glfwCreateWindow(GLFW_WIDTH, GLFW_HEIGHT, title, monitor, nullptr);
+    GLFWwindow* window = glfwCreateWindow(GLFW_WIDTH, GLFW_HEIGHT, title, monitor, nullptr);
     if (window == nullptr) {
         DLOG("failed to create window\n");
         return nullptr;
@@ -166,10 +166,10 @@ GLFWwindow *CreateWindow() {
     }
     DLOG("version: %d\n", version);
 
-    const GLubyte *vendor = glGetString(GL_VENDOR);
-    const GLubyte *renderer = glGetString(GL_RENDERER);
-    const GLubyte *glVersion = glGetString(GL_VERSION);
-    const GLubyte *extensions = glGetString(GL_EXTENSIONS);
+    const GLubyte* vendor = glGetString(GL_VENDOR);
+    const GLubyte* renderer = glGetString(GL_RENDERER);
+    const GLubyte* glVersion = glGetString(GL_VERSION);
+    const GLubyte* extensions = glGetString(GL_EXTENSIONS);
     DLOG("renderer %s; vendor %s; version %s\n", renderer, vendor, glVersion);
     DLOG("GL extensions: %s\n", extensions);
     int textureSize;
@@ -190,15 +190,16 @@ bool render = false;
 bool hold_toggled = false;
 bool power_pressed = false;
 int hold_value = ACTION_RELEASE;
-struct timespec tw = {0, 300000000};
+struct timespec tw = { 0, 300000000 };
 
-void key_callback(GLFWwindow *window, int key, int scancode, int action, int mods) {
+void key_callback(GLFWwindow* window, int key, int scancode, int action, int mods) {
     if (key == GLFW_KEY_HOLD) {
         hold_toggled = true;
         hold_value = action;
         if (action == ACTION_PRESS) {
             render = true;
-        } else {
+        }
+        else {
             render = false;
         }
     }
@@ -215,7 +216,7 @@ void key_callback(GLFWwindow *window, int key, int scancode, int action, int mod
     }
 }
 
-static void cursor_position_callback(GLFWwindow *window, double xpos, double ypos) {
+static void cursor_position_callback(GLFWwindow* window, double xpos, double ypos) {
     // touchscreen events are not written if file is not in use (read)
     // if there are no applications reading from it, there will be no events
     // you can `cat /dev/input/event1` if hagoromo is off
@@ -226,7 +227,7 @@ static void cursor_position_callback(GLFWwindow *window, double xpos, double ypo
     }
 }
 
-static void mouse_button_callback(GLFWwindow *window, int button, int action, int mods) {
+static void mouse_button_callback(GLFWwindow* window, int button, int action, int mods) {
     //    DLOG("%d %d\n", action, mods);
     if (render) {
         ImGui_ImplGlfw_MouseButtonCallback(window, button, action, mods);
@@ -242,7 +243,7 @@ void my_handler(int s) {
 }
 
 void setupProfiling() {
-    struct sigaction sigUSR1Handler{};
+    struct sigaction sigUSR1Handler {};
 
     sigUSR1Handler.sa_handler = my_handler;
     sigemptyset(&sigUSR1Handler.sa_mask);
@@ -252,12 +253,12 @@ void setupProfiling() {
     DLOG("pid: %d\n", getpid());
 }
 
-int main(int, char **) {
+int main(int, char**) {
     DLOG("starting, commit %s\n", SOFTWARE_VERSION);
     DLOG("\n    wampy  Copyright (C) 2024-2026  unknown321\n"
-         "    This program comes with ABSOLUTELY NO WARRANTY; for details see Settings->Misc->License.\n"
-         "    This is free software, and you are welcome to redistribute it\n"
-         "    under certain conditions; see Settings->Misc->License for details.\n");
+        "    This program comes with ABSOLUTELY NO WARRANTY; for details see Settings->Misc->License.\n"
+        "    This is free software, and you are welcome to redistribute it\n"
+        "    under certain conditions; see Settings->Misc->License for details.\n");
 
     std::string model = "unknown model";
     bool isWalkmanOne{};
@@ -278,14 +279,14 @@ int main(int, char **) {
     setupProfiling();
 
     std::string socket{};
-    Connector *connector;
+    Connector* connector;
 #ifdef DESKTOP
     if (config.forceConnector == "hagoromo") {
         connector = new Hagoromo::HagoromoConnector();
         socket = WAMPY_SOCKET;
         hold_toggled = true;
         hold_value = 1;
-        auto v = (Hagoromo::HagoromoConnector *)connector;
+        auto v = (Hagoromo::HagoromoConnector*)connector;
         v->touchscreenStaysOFF = &config.features.touchscreenStaysOFF;
         v->featureBigCover = &config.features.bigCover;
         v->featureShowTime = &config.features.showTime;
@@ -298,14 +299,15 @@ int main(int, char **) {
         v->toneControlPath = config.volumeTables.ToneControl;
         v->filters = &config.filters;
         v->controlFilters = &config.controlFilters;
-    } else {
+    }
+    else {
         connector = new MPD::MPDConnector();
         connector->address = config.MPDSocketPath.c_str();
         socket = config.MPDSocketPath;
     }
 #else
     connector = new Hagoromo::HagoromoConnector();
-    auto v = (Hagoromo::HagoromoConnector *)connector;
+    auto v = (Hagoromo::HagoromoConnector*)connector;
     v->touchscreenStaysOFF = &config.features.touchscreenStaysOFF;
     v->featureBigCover = &config.features.bigCover;
     v->featureShowTime = &config.features.showTime;
@@ -324,7 +326,7 @@ int main(int, char **) {
 #endif
     connector->render = &render;
 
-    GLFWwindow *window = CreateWindow();
+    GLFWwindow* window = CreateWindow();
     assert(window != nullptr);
 
     if (config.debug) {
@@ -341,7 +343,7 @@ int main(int, char **) {
     ImGui_ImplGlfw_InitForOpenGL(window, true);
     ImGui_ImplOpenGL3_Init();
     ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
-                                    ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoNav;
+        ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoNav;
 
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
@@ -358,7 +360,7 @@ int main(int, char **) {
 
     MyMagick::InitMagick();
 
-    auto skin = Skin();
+    Skin skin;  // ✅ 确认是栈分配，不是 auto skin = Skin();
     skin.isWalkmanOne = isWalkmanOne;
     skin.render = &render;
 #ifdef DESKTOP
@@ -411,6 +413,7 @@ int main(int, char **) {
     skin.connector = connector;
     skin.winamp.connector = connector;
     skin.cassette.connector = connector;
+    skin.videoPlayer.SetConnector(connector); // ✅ 新增
 
     skin.winamp.WithConfig(&config.winamp);
     skin.cassette.WithConfig(&config.cassette);
@@ -441,10 +444,11 @@ int main(int, char **) {
 
     auto now = std::time(nullptr);
     while (true) {
-        struct stat st{};
+        struct stat st {};
         if (stat(socket.c_str(), &st) == 0) {
             break;
-        } else {
+        }
+        else {
             nanosleep(&tw, nullptr);
             DLOG("waiting for socket %s\n", socket.c_str());
         }
@@ -526,7 +530,7 @@ int main(int, char **) {
         ImGui::Begin("1", nullptr, window_flags);
 
 #ifndef DESKTOP
-        ImGui::GetBackgroundDrawList()->AddCallback(drawCallback, (void *)shaderProgram);
+        ImGui::GetBackgroundDrawList()->AddCallback(drawCallback, (void*)shaderProgram);
 #endif
         skin.Draw();
 

@@ -367,6 +367,12 @@ void Skin::Header() {
             sprintf(fmFreqFormat, "%.1fMHz", float(connector->soundSettings.s->fmStatus.freq) / 1000);
         }
     }
+    
+    ImGui::SameLine(); 
+    if (ImGui::Button("Video")) {
+        loadStatusStr = "";
+        displayTab = SettingsTab::TabVideoPlayer;
+    }
 
     auto miscSize = ImGui::CalcTextSize(gettext("Misc")).x + ImGui::GetStyle().FramePadding.x * 2.f;
     auto skinSize = ImGui::CalcTextSize(gettext("Skin")).x + ImGui::GetStyle().FramePadding.x * 2.f;
@@ -534,6 +540,9 @@ void Skin::DrawSettings() {
         break;
     case SettingsTab::TabFM:
         TabFM();
+        break;
+    case SettingsTab::TabVideoPlayer:
+        TabVideoPlayer();
         break;
     default:
         break;

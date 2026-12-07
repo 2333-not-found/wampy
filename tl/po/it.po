@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: wampy 1.0\n"
 "Report-Msgid-Bugs-To: unknown.at.github@yandex.com\n"
-"POT-Creation-Date: 2025-12-26 09:48+0300\n"
+"POT-Creation-Date: 2026-05-23 19:09+0800\n"
 "PO-Revision-Date: 2025-12-26 09:20+0300\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -205,25 +205,33 @@ msgstr "Errore"
 msgid "Loaded"
 msgstr "Caricato"
 
-#: ../src/skin/debug.cpp:5 ../src/skin/misc.cpp:184
+#: ../src/skin/debug.cpp:12 ../src/skin/misc.cpp:184
 msgid "Debug"
 msgstr "Debug"
 
-#: ../src/skin/debug.cpp:7
+#: ../src/skin/debug.cpp:14
 msgid "Skin debug"
 msgstr "Debug skin"
 
-#: ../src/skin/debug.cpp:16
+#: ../src/skin/debug.cpp:21
 msgid "Start ADB daemon (next boot)"
 msgstr "Avvia demone ADB (prossimo avvio)"
 
-#: ../src/skin/debug.cpp:22
+#: ../src/skin/debug.cpp:24
 msgid "Create log file"
 msgstr "Crea file di log"
 
 #: ../src/skin/debug.cpp:27
 msgid "Limit fps"
 msgstr "Limita fps"
+
+#: ../src/skin/debug.cpp:108
+msgid "Collect System Info"
+msgstr ""
+
+#: ../src/skin/debug.cpp:137
+msgid "System Information"
+msgstr ""
 
 #: ../src/skin/eq.cpp:13 ../src/skin/eqPerSong.cpp:279
 #: ../src/skin/volumeTables.cpp:868 ../src/skin.cpp:339 ../src/skin.cpp:352
@@ -242,8 +250,8 @@ msgstr "Seleziona filtro"
 msgid "Filter"
 msgstr "Filtro"
 
-#: ../src/skin/eq.cpp:137 ../src/skin/eq.cpp:142 ../src/skin.cpp:371
-#: ../src/skin.cpp:406
+#: ../src/skin/eq.cpp:137 ../src/skin/eq.cpp:142 ../src/skin.cpp:377
+#: ../src/skin.cpp:412
 msgid "Misc"
 msgstr "Varie"
 
@@ -254,7 +262,9 @@ msgstr "Dona"
 
 #: ../src/skin/eqPerSong.cpp:12
 msgid "Feature disabled. Toggle it on 'Misc' tab or use button below."
-msgstr "Funzione disabilitata. Attivala nella scheda 'Varie' o usa il pulsante sottostante."
+msgstr ""
+"Funzione disabilitata. Attivala nella scheda 'Varie' o usa il pulsante "
+"sottostante."
 
 #: ../src/skin/eqPerSong.cpp:26
 #, c-format
@@ -514,7 +524,7 @@ msgstr "Copertina enorme"
 msgid "Removed!"
 msgstr "Rimosso!"
 
-#: ../src/skin/misc.cpp:61 ../src/skin/misc.cpp:64
+#: ../src/skin/misc.cpp:64
 msgid "Show time"
 msgstr "Mostra orario"
 
@@ -565,6 +575,126 @@ msgstr "Licenza terze parti"
 #: ../src/skin/misc.cpp:203
 msgid "Website / Donate"
 msgstr "Sito web / Dona"
+
+#: ../src/skin/videoplayer.cpp:320
+#, fuzzy
+msgid "✓ Auto-loaded"
+msgstr "✓ Caricato "
+
+#: ../src/skin/videoplayer.cpp:324
+#, fuzzy
+msgid "✗ Auto-load failed"
+msgstr "Fallito"
+
+#: ../src/skin/videoplayer.cpp:349
+msgid "Disable frameskip"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:355
+msgid "Disable audio control"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:363
+msgid "Show debug info"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:368
+msgid "Manual Select"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:382
+msgid "Disable frame delay"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:389
+msgid "Decode only (no render)"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:404
+msgid "Auto Decode-Only (lag >150ms)"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:413
+msgid "Requires frameskip to be enabled"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:425
+msgid ""
+"Currently skipping rendering to catch up\n"
+"diff < -150ms"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:434
+msgid "Force CPU (sws_scale)"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:439
+msgid "Takes effect on next Load"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:449
+msgid "Video Explorer:"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:455
+msgid "(Not set)"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:468
+msgid "Browse"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:492 ../src/skin/videoplayer.cpp:500
+msgid "Video Explorer"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:505
+msgid "Current Path:"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:580
+#, fuzzy
+msgid "Selected:"
+msgstr "Seleziona filtro"
+
+#: ../src/skin/videoplayer.cpp:593
+msgid "No file selected"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:612
+msgid "Current audio:"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:614
+msgid "(No audio)"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:618
+msgid "Current video:"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:633
+msgid "(No video)"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:652 ../src/skin/videoplayer.cpp:672
+#, fuzzy
+msgid "Load Video"
+msgstr "Carica skin"
+
+#: ../src/skin/videoplayer.cpp:656
+#, fuzzy
+msgid "✓ Loaded"
+msgstr "✓ Caricato "
+
+#: ../src/skin/videoplayer.cpp:666
+#, fuzzy
+msgid "✗ Failed"
+msgstr "Fallito"
+
+#: ../src/skin/videoplayer.cpp:836
+msgid "Sync offset (ms):"
+msgstr ""
 
 #: ../src/skin/volumeTables.cpp:211 ../src/skin/volumeTables.cpp:447
 #: ../src/skin/volumeTables.cpp:654
@@ -850,31 +980,31 @@ msgstr "Centro"
 msgid "✓ Loaded "
 msgstr "✓ Caricato "
 
-#: ../src/skin.cpp:372 ../src/skin.cpp:389
+#: ../src/skin.cpp:378 ../src/skin.cpp:395
 msgid "Skin"
 msgstr "Skin"
 
-#: ../src/skin.cpp:373 ../src/skin.cpp:412
+#: ../src/skin.cpp:379 ../src/skin.cpp:418
 msgid "Close"
 msgstr "Chiudi"
 
-#: ../src/skin.cpp:428
+#: ../src/skin.cpp:434
 msgid "Skin:"
 msgstr "Skin:"
 
-#: ../src/skin.cpp:433
+#: ../src/skin.cpp:439
 msgid "Cassette"
 msgstr "Cassetta"
 
-#: ../src/skin.cpp:437
+#: ../src/skin.cpp:443
 msgid "DigiClock"
 msgstr "DigiClock"
 
-#: ../src/skin.cpp:446
+#: ../src/skin.cpp:452
 msgid "Set as active"
 msgstr "Imposta come attivo"
 
-#: ../src/skin.cpp:681
+#: ../src/skin.cpp:690
 msgid "Remove Wampy logs ("
 msgstr "Rimuovi log Wampy ("
 
@@ -897,6 +1027,6 @@ msgstr "Alti"
 msgid "invalid filter"
 msgstr "filtro non valido"
 
-#: ../src/skin.h:55
+#: ../src/skin.h:57
 msgid "Change enqueued"
 msgstr "Modifica in coda"

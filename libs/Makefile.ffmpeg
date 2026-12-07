@@ -1,0 +1,62 @@
+IMAGE=wampy-builder
+DOCKER=docker run -it --rm -v `pwd`:`pwd` -w `pwd` $(IMAGE)
+ 
+ARM_CC=CC=/x-tools/armv5-unknown-linux-gnueabihf/bin/armv5-unknown-linux-gnueabihf-gcc
+ARM_CXX=CXX=/x-tools/armv5-unknown-linux-gnueabihf/bin/armv5-unknown-linux-gnueabihf-g++
+ARM_CROSS=/x-tools/armv5-unknown-linux-gnueabihf/bin/armv5-unknown-linux-gnueabihf-
+ 
+FFMPEG_VERSION=8.1.1
+ 
+# libs/ffmpeg is tracked only as a CMakeLists.txt wrapper; the sources are
+# downloaded here. Keep the wrapper when replacing the directory.
+ffmpeg_get:
+	@if [ ! -f ffmpeg/configure ]; then \
+		wget https://ffmpeg.org/releases/ffmpeg-$(FFMPEG_VERSION).tar.xz && \
+		tar xf ffmpeg-$(FFMPEG_VERSION).tar.xz && \
+		cp ffmpeg/CMakeLists.txt ffmpeg-$(FFMPEG_VERSION)/ 2>/dev/null || true; \
+		rm -rf ffmpeg && \
+		mv ffmpeg-$(FFMPEG_VERSION) ffmpeg && \
+		rm ffmpeg-$(FFMPEG_VERSION).tar.xz; \
+	fi
+ 
+ffmpeg/build-arm: ffmpeg_get
+	mkdir -p $@
+	$(DOCKER) bash -c "\
+		cd ffmpeg && \
+		./configure \
+    --prefix=`pwd`/ffmpeg/build-arm/install \
+    --enable-shared \
+    --disable-static \
+    --disable-doc \
+    --disable-everything \
+    --enable-decoder=h264,hevc,mpeg4,vp8,vp9,wmv1,wmv2,wmv3,vc1,mpeg1video,mpeg2video \
+    --enable-demuxer=mov,matroska,avi,asf,mpegps,mpegvideo \
+    --enable-parser=h264,hevc,mpeg4video,vp8,vp9,vc1,mpegvideo \
+    --enable-protocol=file \
+    --enable-swscale \
+    --enable-cross-compile \
+    --cross-prefix=$(ARM_CROSS) \
+    --arch=arm \
+    --cpu=cortex-a7 \
+    --target-os=linux \
+    --enable-neon \
+    --enable-thumb \
+    --enable-hwaccels \
+    --enable-pthreads \
+    --enable-small \
+    --disable-debug \
+    --disable-x86asm \
+    --extra-cflags="-I/usr/arm-linux-gnueabihf/include" \
+    --extra-ldflags=\"-L/usr/arm-linux-gnueabihf/lib -Wl,-rpath,'\$$ORIGIN'\" && \
+		make -j$$(nproc) && \
+		make install"
+ 
+ffmpeg: ffmpeg/build-arm
+ 
+clean:
+	rm -rf ffmpeg/build-*
+	-cd ffmpeg && make clean
+ 
+.DEFAULT_GOAL := ffmpeg
+ 
+.PHONY: ffmpeg_get ffmpeg clean

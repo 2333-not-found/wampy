@@ -402,6 +402,7 @@ void DisplayKeys() {
     //            ImGui::SameLine();
     //            ImGui::Text("\'%c\' (0x%04X)", (c > ' ' && c <= 255) ? (char)c : '?', c);
     //        }
+    ImGui::Text("Average %.3f ms/frame (%.1f FPS)", 1000.0f / io.Framerate, io.Framerate);
 }
 
 void swapbyte(uint16_t *v) { *v = (*v & 0xff) << 8 | (*v & 0xff00) >> 8; }

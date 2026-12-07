@@ -14,6 +14,7 @@
 #include "w1/w1.h"
 #include "winamp/winamp.h"
 #include <thread>
+#include "video_player/video_player.h"  // ✅ 新增
 
 #define SETTINGS_FONT_SIZE 25
 
@@ -31,6 +32,7 @@ enum SettingsTab {
     TabDAC = 11,
     TabFM = 12,
     TabDebug = 13,
+    TabVideoPlayer = 14,  // 新增
 };
 
 enum EActiveFilterTab {
@@ -203,7 +205,7 @@ struct Skin {
     double zoomLimitYT = 0;
     double zoomLimitYB = 0;
 
-    bool llusbdacLoaded;
+    bool llusbdacLoaded = false;
     std::string llusbdacStatus;
 
     std::string bookmarkExportStatus;
@@ -248,7 +250,17 @@ struct Skin {
     float indent = 15.0f;
     bool fmRecordingActive = false;
     bool fmRecordingStop = false;
-
+ 
+    // === 视频播放器 ===
+    VideoPlayer::Player videoPlayer;
+    bool videoPathLocked = false;
+    bool videoManualSelect = false;
+    std::string currentBrowsePath;
+    std::string videoSelectedPath;
+    bool videoFullscreen = false;
+    std::string videoLoadStatus;
+    std::string lastAudioPath;
+ 
     struct timespec ssfwUpdateDelay = {0, 500000000};
 
     void WithWinampSkinDir(const std::string &d);
@@ -391,7 +403,10 @@ struct Skin {
     void TabEQ();
 
     void TabEQOld();
-
+ 
+    void TabVideoPlayer();      // ✅ 新增
+    void DrawFullscreenVideo(); // ✅ 新增
+ 
     void CalcWindowPos() const;
 };
 

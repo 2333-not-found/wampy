@@ -356,7 +356,7 @@ void Skin::TabEQ_Misc() {
 
         ImGui::TableNextColumn();
         if (isWalkmanOne || !connector->soundSettings.s->status.clearAudioAvailable) {
-            ImGui::BeginDisabled();
+            //ImGui::BeginDisabled();
         }
         if (connector->soundSettingsFw.s->clearAudioPlusOn) {
             ImGui::PushID(30 + 1);
@@ -389,7 +389,7 @@ void Skin::TabEQ_Misc() {
         }
 
         if (isWalkmanOne || !connector->soundSettings.s->status.clearAudioAvailable) {
-            ImGui::EndDisabled();
+            //ImGui::EndDisabled();
         }
 
         ImGui::TableNextRow();

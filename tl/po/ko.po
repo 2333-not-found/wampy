@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: wampy 1.0\n"
 "Report-Msgid-Bugs-To: unknown.at.github@yandex.com\n"
-"POT-Creation-Date: 2025-12-26 09:48+0300\n"
+"POT-Creation-Date: 2026-05-23 19:09+0800\n"
 "PO-Revision-Date: 2025-12-26 09:20+0300\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -205,25 +205,33 @@ msgstr "실패"
 msgid "Loaded"
 msgstr "로드됨"
 
-#: ../src/skin/debug.cpp:5 ../src/skin/misc.cpp:184
+#: ../src/skin/debug.cpp:12 ../src/skin/misc.cpp:184
 msgid "Debug"
 msgstr "디버그"
 
-#: ../src/skin/debug.cpp:7
+#: ../src/skin/debug.cpp:14
 msgid "Skin debug"
 msgstr "스킨 디버그"
 
-#: ../src/skin/debug.cpp:16
+#: ../src/skin/debug.cpp:21
 msgid "Start ADB daemon (next boot)"
 msgstr "ADB 데몬 시작 (다음 부팅 시)"
 
-#: ../src/skin/debug.cpp:22
+#: ../src/skin/debug.cpp:24
 msgid "Create log file"
 msgstr "로그 파일 생성"
 
 #: ../src/skin/debug.cpp:27
 msgid "Limit fps"
 msgstr "FPS 제한"
+
+#: ../src/skin/debug.cpp:108
+msgid "Collect System Info"
+msgstr ""
+
+#: ../src/skin/debug.cpp:137
+msgid "System Information"
+msgstr ""
 
 #: ../src/skin/eq.cpp:13 ../src/skin/eqPerSong.cpp:279
 #: ../src/skin/volumeTables.cpp:868 ../src/skin.cpp:339 ../src/skin.cpp:352
@@ -242,8 +250,8 @@ msgstr "필터 선택"
 msgid "Filter"
 msgstr "필터"
 
-#: ../src/skin/eq.cpp:137 ../src/skin/eq.cpp:142 ../src/skin.cpp:371
-#: ../src/skin.cpp:406
+#: ../src/skin/eq.cpp:137 ../src/skin/eq.cpp:142 ../src/skin.cpp:377
+#: ../src/skin.cpp:412
 msgid "Misc"
 msgstr "기타"
 
@@ -254,7 +262,8 @@ msgstr "기부"
 
 #: ../src/skin/eqPerSong.cpp:12
 msgid "Feature disabled. Toggle it on 'Misc' tab or use button below."
-msgstr "기능이 비활성화되었습니다. '기타' 탭에서 토글하거나 아래 버튼을 사용하세요."
+msgstr ""
+"기능이 비활성화되었습니다. '기타' 탭에서 토글하거나 아래 버튼을 사용하세요."
 
 #: ../src/skin/eqPerSong.cpp:26
 #, c-format
@@ -514,7 +523,7 @@ msgstr "대형 커버 아트"
 msgid "Removed!"
 msgstr "제거됨!"
 
-#: ../src/skin/misc.cpp:61 ../src/skin/misc.cpp:64
+#: ../src/skin/misc.cpp:64
 msgid "Show time"
 msgstr "시간 표시"
 
@@ -565,6 +574,126 @@ msgstr "제3자 라이선스"
 #: ../src/skin/misc.cpp:203
 msgid "Website / Donate"
 msgstr "웹사이트 / 기부"
+
+#: ../src/skin/videoplayer.cpp:320
+#, fuzzy
+msgid "✓ Auto-loaded"
+msgstr "✓ 로드됨 "
+
+#: ../src/skin/videoplayer.cpp:324
+#, fuzzy
+msgid "✗ Auto-load failed"
+msgstr "실패"
+
+#: ../src/skin/videoplayer.cpp:349
+msgid "Disable frameskip"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:355
+msgid "Disable audio control"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:363
+msgid "Show debug info"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:368
+msgid "Manual Select"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:382
+msgid "Disable frame delay"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:389
+msgid "Decode only (no render)"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:404
+msgid "Auto Decode-Only (lag >150ms)"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:413
+msgid "Requires frameskip to be enabled"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:425
+msgid ""
+"Currently skipping rendering to catch up\n"
+"diff < -150ms"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:434
+msgid "Force CPU (sws_scale)"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:439
+msgid "Takes effect on next Load"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:449
+msgid "Video Explorer:"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:455
+msgid "(Not set)"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:468
+msgid "Browse"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:492 ../src/skin/videoplayer.cpp:500
+msgid "Video Explorer"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:505
+msgid "Current Path:"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:580
+#, fuzzy
+msgid "Selected:"
+msgstr "필터 선택"
+
+#: ../src/skin/videoplayer.cpp:593
+msgid "No file selected"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:612
+msgid "Current audio:"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:614
+msgid "(No audio)"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:618
+msgid "Current video:"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:633
+msgid "(No video)"
+msgstr ""
+
+#: ../src/skin/videoplayer.cpp:652 ../src/skin/videoplayer.cpp:672
+#, fuzzy
+msgid "Load Video"
+msgstr "스킨 로드"
+
+#: ../src/skin/videoplayer.cpp:656
+#, fuzzy
+msgid "✓ Loaded"
+msgstr "✓ 로드됨 "
+
+#: ../src/skin/videoplayer.cpp:666
+#, fuzzy
+msgid "✗ Failed"
+msgstr "실패"
+
+#: ../src/skin/videoplayer.cpp:836
+msgid "Sync offset (ms):"
+msgstr ""
 
 #: ../src/skin/volumeTables.cpp:211 ../src/skin/volumeTables.cpp:447
 #: ../src/skin/volumeTables.cpp:654
@@ -850,31 +979,31 @@ msgstr "중앙"
 msgid "✓ Loaded "
 msgstr "✓ 로드됨 "
 
-#: ../src/skin.cpp:372 ../src/skin.cpp:389
+#: ../src/skin.cpp:378 ../src/skin.cpp:395
 msgid "Skin"
 msgstr "스킨"
 
-#: ../src/skin.cpp:373 ../src/skin.cpp:412
+#: ../src/skin.cpp:379 ../src/skin.cpp:418
 msgid "Close"
 msgstr "닫기"
 
-#: ../src/skin.cpp:428
+#: ../src/skin.cpp:434
 msgid "Skin:"
 msgstr "스킨:"
 
-#: ../src/skin.cpp:433
+#: ../src/skin.cpp:439
 msgid "Cassette"
 msgstr "카세트"
 
-#: ../src/skin.cpp:437
+#: ../src/skin.cpp:443
 msgid "DigiClock"
 msgstr "디지클락"
 
-#: ../src/skin.cpp:446
+#: ../src/skin.cpp:452
 msgid "Set as active"
 msgstr "활성화로 설정"
 
-#: ../src/skin.cpp:681
+#: ../src/skin.cpp:690
 msgid "Remove Wampy logs ("
 msgstr "Wampy 로그 삭제 ("
 
@@ -897,6 +1026,6 @@ msgstr "고음"
 msgid "invalid filter"
 msgstr "잘못된 필터"
 
-#: ../src/skin.h:55
+#: ../src/skin.h:57
 msgid "Change enqueued"
 msgstr "변경 대기 중"
