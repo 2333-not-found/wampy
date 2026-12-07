@@ -1,7 +1,6 @@
 #ifndef WAMPY_SKIN_H
 #define WAMPY_SKIN_H
 
-#include "Version.h"
 #include "cassette/cassette.h"
 #include "config.h"
 #include "connector/hagoromoToString.h"
@@ -10,10 +9,8 @@
 #include "implot.h"
 #include "rec/rec.h"
 #include "skinVariant.h"
-#include "sound_settings/sound_settings.h"
 #include "w1/w1.h"
 #include "winamp/winamp.h"
-#include <thread>
 #include "video_player/video_player.h"  // ✅ 新增
 
 #define SETTINGS_FONT_SIZE 25
@@ -261,7 +258,7 @@ struct Skin {
     std::string videoLoadStatus;
     std::string lastAudioPath;
  
-    struct timespec ssfwUpdateDelay = {0, 500000000};
+    timespec ssfwUpdateDelay = {0, 500000000};
 
     void WithWinampSkinDir(const std::string &d);
 

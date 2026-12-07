@@ -1,6 +1,9 @@
 #include "cassette.h"
+
+#include "getCharRange.h"
 #include "imgui_impl_opengl3.h"
 #include "langToString/langToString.h"
+#include "util_string.h"
 #include "wstring.h"
 
 #include <config.h>
@@ -312,7 +315,6 @@ namespace Cassette {
             Tapes[path].artist = artist;
             Tapes[path].title = title;
             Tapes[path].album = album;
-            Tapes[path].connector = connector;
 
             if (Tapes[path].Load(e.fullPath) == Tape::ERR_NO_FILES) {
                 DLOG("failed to load %s\n", e.fullPath.c_str());
