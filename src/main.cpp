@@ -506,6 +506,17 @@ int main(int, char**) {
 
     int display_w, display_h;
     auto lastTime = glfwGetTime();
+
+    // ✅ 帧耗时统计：把一帧拆成 build / render / draw / swap 四段。
+    //    只有视频页勾了 "Show debug info" 时才每 120 帧打一条，
+    //    用来定位 UI 卡在 40fps 时时间到底花在构建、渲染还是等 vsync 上。
+    using FrameClock = std::chrono::steady_clock;
+    auto msBetween = [](FrameClock::time_point a, FrameClock::time_point b) {
+        return std::chrono::duration<double, std::milli>(b - a).count();
+    };
+    double profBuild = 0.0, profRender = 0.0, profDraw = 0.0, profSwap = 0.0, profUpload = 0.0;
+    int profFrames = 0;
+
     while (!glfwWindowShouldClose(window)) {
 #ifdef DESKTOP
         glfwPollEvents();
@@ -516,6 +527,8 @@ int main(int, char**) {
             nanosleep(&tw, nullptr);
             continue;
         }
+
+        auto tFrameStart = FrameClock::now();
 
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
@@ -538,9 +551,11 @@ int main(int, char**) {
         //        DrawWindowRects();
 
         ImGui::End();
+        auto tBuilt = FrameClock::now();
 
         // Rendering
         ImGui::Render();
+        auto tRendered = FrameClock::now();
 
         glfwGetFramebufferSize(window, &display_w, &display_h);
         glViewport(0, 0, display_w, display_h);
@@ -548,10 +563,29 @@ int main(int, char**) {
         glClear(GL_COLOR_BUFFER_BIT);
 
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        auto tDrawn = FrameClock::now();
 
         glfwSwapBuffers(window);
+        auto tSwapped = FrameClock::now();
 
         skin.LoadUpdatedSkin();
+
+        profBuild += msBetween(tFrameStart, tBuilt);
+        profRender += msBetween(tBuilt, tRendered);
+        profDraw += msBetween(tRendered, tDrawn);
+        profSwap += msBetween(tDrawn, tSwapped);
+        profUpload += skin.videoPlayer.GetUploadMs();
+        ++profFrames;
+
+        if (skin.videoPlayer.GetShowDebugInfo() && profFrames >= 120) {
+            DLOG("[PROF] build=%.2f (upload=%.2f) render=%.2f draw=%.2f swap=%.2f total=%.2f ms\n",
+                profBuild / profFrames, profUpload / profFrames,
+                profRender / profFrames, profDraw / profFrames,
+                profSwap / profFrames,
+                (profBuild + profRender + profDraw + profSwap) / profFrames);
+            profBuild = profRender = profDraw = profSwap = profUpload = 0.0;
+            profFrames = 0;
+        }
 
         if (config.limitFPS) {
             // https://github.com/glfw/glfw/issues/1308

@@ -44,6 +44,9 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
         width_(0), height_(0), fps_(0.0), hasAudio_(false),
         writingBuffer_(0), readyBuffer_(-1), displayingBuffer_(1),
         displayedFrames_(0), skippedFrames_(0), fpsFrameCount_(0), currentFPS_(0.0),
+        lastUploadMs_(0.0),
+        currentPtsMs_(-1),
+        steadyDiffMs_(0), steadyDiffValid_(false),
         pausedPositionMs_(0),
         enableFrameskip_(true), controlAudio_(true), disableFrameDelay_(false),
         disableFrameDelayUntilSync_(false), diffOffsetMs_(0), showDebugInfo_(false),
@@ -51,8 +54,11 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
         useYuvShader_(false),
     forceSwsScale_(false), // ✅ 新增初始化
         yStride_(0), uStride_(0), vStride_(0), uvWidth_(0), uvHeight_(0),
-        texY_(0), texU_(0), texV_(0), yuvFbo_(0), yuvProgram_(0), yuvVbo_(0),
+        texY_{0, 0, 0}, texU_{0, 0, 0}, texV_{0, 0, 0}, texSet_(0),
+        yuvFbo_(0), yuvProgram_(0), yuvVbo_(0),
         locY_(-1), locU_(-1), locV_(-1),
+        imguiYuvProgram_(0), imguiProjLoc_(-1), imguiPosLoc_(-1), imguiUvLoc_(-1),
+        imguiLocY_(-1), imguiLocU_(-1), imguiLocV_(-1),
         enableAutoDecodeOnly_(false), inAutoDecodeOnlyMode_(false) {
 
         frameBuffer_[0] = frameBuffer_[1] = frameBuffer_[2] = nullptr;
@@ -173,12 +179,15 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
             }
             };
 
-        createLuminanceTex(texY_, w, h);
-        createLuminanceTex(texU_, uvWidth_, uvHeight_);
-        createLuminanceTex(texV_, uvWidth_, uvHeight_);
+        // ✅ 每组 plane 对应一组纹理，轮换使用，避免「写刚被采样过的纹理」造成同步等待
+        for (int i = 0; i < kYuvTexSets; ++i) {
+            createLuminanceTex(texY_[i], w, h);
+            createLuminanceTex(texU_[i], uvWidth_, uvHeight_);
+            createLuminanceTex(texV_[i], uvWidth_, uvHeight_);
+        }
 
-        DLOG("YUV textures created: Y=%u (%dx%d) U=%u (%dx%d) V=%u (%dx%d)\n", 
-         texY_, w, h, texU_, uvWidth_, uvHeight_, texV_, uvWidth_, uvHeight_);
+        DLOG("YUV textures created: %d sets, Y=%u (%dx%d) U=%u (%dx%d) V=%u (%dx%d)\n",
+         kYuvTexSets, texY_[0], w, h, texU_[0], uvWidth_, uvHeight_, texV_[0], uvWidth_, uvHeight_);
     
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     // ✅ 终极防线：防止 Mali FBO 函数指针为空导致崩溃
@@ -276,6 +285,62 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
         glBindBuffer(GL_ARRAY_BUFFER, 0);
 
         DLOG("Static VBO created: %u\n", yuvVbo_);
+
+        // ────────────────────────────────────────────────────────────────
+        // ✅ 优化：给 ImGui 直接绘制用的程序。
+        //    顶点数据复用 ImGui 自己的 VBO（ImDrawVert: Position/UV），
+        //    投影矩阵在绘制时从 ImGui 后端程序里原样拷贝，
+        //    因此画面位置/裁剪与 ImGui::Image 完全一致，
+        //    但省掉了「解码帧 → 800x600 RGB 纹理 → 再采样一次」的整遍 FBO 合成。
+        // ────────────────────────────────────────────────────────────────
+        const char* imguiVertSrc = R"(
+        #version 100
+        attribute vec2 Position;
+        attribute vec2 UV;
+        uniform mat4 ProjMtx;
+        varying vec2 vTexCoord;
+        void main() {
+            gl_Position = ProjMtx * vec4(Position, 0.0, 1.0);
+            vTexCoord = UV;
+        })";
+
+        GLuint imguiVert = CompileShader(GL_VERTEX_SHADER, imguiVertSrc);
+        GLuint imguiFrag = CompileShader(GL_FRAGMENT_SHADER, fragSrc);
+
+        if (imguiVert && imguiFrag) {
+            imguiYuvProgram_ = LinkProgram(imguiVert, imguiFrag);
+        } else {
+            DLOG("[WARN] ImGui direct YUV shader failed to compile, falling back to FBO path\n");
+            if (imguiVert) glDeleteShader(imguiVert);
+            if (imguiFrag) glDeleteShader(imguiFrag);
+        }
+        if (imguiVert) glDeleteShader(imguiVert);
+        if (imguiFrag) glDeleteShader(imguiFrag);
+
+        if (imguiYuvProgram_) {
+            imguiProjLoc_ = glGetUniformLocation(imguiYuvProgram_, "ProjMtx");
+            imguiPosLoc_ = glGetAttribLocation(imguiYuvProgram_, "Position");
+            imguiUvLoc_ = glGetAttribLocation(imguiYuvProgram_, "UV");
+            imguiLocY_ = glGetUniformLocation(imguiYuvProgram_, "uTextureY");
+            imguiLocU_ = glGetUniformLocation(imguiYuvProgram_, "uTextureU");
+            imguiLocV_ = glGetUniformLocation(imguiYuvProgram_, "uTextureV");
+
+            // 任何一个位置拿不到都会画错，宁可回退到 FBO 路径
+            if (imguiProjLoc_ < 0 || imguiPosLoc_ < 0 || imguiUvLoc_ < 0 ||
+                imguiLocY_ < 0 || imguiLocU_ < 0 || imguiLocV_ < 0) {
+                DLOG("[WARN] ImGui direct YUV program missing locations (proj=%d pos=%d uv=%d), "
+                     "falling back to FBO path\n",
+                    imguiProjLoc_, imguiPosLoc_, imguiUvLoc_);
+                glDeleteProgram(imguiYuvProgram_);
+                imguiYuvProgram_ = 0;
+                imguiProjLoc_ = imguiPosLoc_ = imguiUvLoc_ = -1;
+                imguiLocY_ = imguiLocU_ = imguiLocV_ = -1;
+            } else {
+                DLOG("ImGui direct YUV program: %u (proj=%d pos=%d uv=%d)\n",
+                    imguiYuvProgram_, imguiProjLoc_, imguiPosLoc_, imguiUvLoc_);
+            }
+        }
+
         DLOG("YUV resources initialized successfully\n");
     }
 
@@ -290,9 +355,12 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
         if (planeV_[i]) { av_free(planeV_[i]); planeV_[i] = nullptr; }
     }
     
-    if (texY_) { glDeleteTextures(1, &texY_); texY_ = 0; }
-    if (texU_) { glDeleteTextures(1, &texU_); texU_ = 0; }
-    if (texV_) { glDeleteTextures(1, &texV_); texV_ = 0; }
+    for (int i = 0; i < kYuvTexSets; ++i) {
+        if (texY_[i]) { glDeleteTextures(1, &texY_[i]); texY_[i] = 0; }
+        if (texU_[i]) { glDeleteTextures(1, &texU_[i]); texU_[i] = 0; }
+        if (texV_[i]) { glDeleteTextures(1, &texV_[i]); texV_[i] = 0; }
+    }
+    texSet_ = 0;
     
     // ✅ 使用 Mali 函数指针删除 FBO
     if (yuvFbo_ && mali_glDeleteFramebuffers) {
@@ -302,6 +370,10 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
     
     if (yuvProgram_) { glDeleteProgram(yuvProgram_); yuvProgram_ = 0; }
     if (yuvVbo_) { glDeleteBuffers(1, &yuvVbo_); yuvVbo_ = 0; }
+
+    if (imguiYuvProgram_) { glDeleteProgram(imguiYuvProgram_); imguiYuvProgram_ = 0; }
+    imguiProjLoc_ = imguiPosLoc_ = imguiUvLoc_ = -1;
+    imguiLocY_ = imguiLocU_ = imguiLocV_ = -1;
     
     DLOG("YUV resources cleaned up\n");
 }
@@ -338,11 +410,11 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
     glUniform1i(locV_, 2);
     
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, texY_);
+    glBindTexture(GL_TEXTURE_2D, texY_[texSet_]);
     glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D, texU_);
+    glBindTexture(GL_TEXTURE_2D, texU_[texSet_]);
     glActiveTexture(GL_TEXTURE2);
-    glBindTexture(GL_TEXTURE_2D, texV_);
+    glBindTexture(GL_TEXTURE_2D, texV_[texSet_]);
     
     glBindBuffer(GL_ARRAY_BUFFER, yuvVbo_);
     
@@ -592,6 +664,11 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
                 hasFbo = true;
                 DLOG("✓ Mali FBO symbols successfully extracted and verified!\n");
             } else {
+                // ✅ 修复内存泄漏：探测失败时 testFbo 也可能已被分配，
+                //    原代码只在成功分支删除，失败分支会把这次探测的 FBO 永久留下。
+                if (testFbo != 0) {
+                    mali_glDeleteFramebuffers(1, &testFbo);
+                }
                 DLOG("✗ Mali FBO symbol extracted but hardware rejected it (error=0x%x, fbo=%u)\n", err, testFbo);
             }
         } else {
@@ -638,7 +715,7 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
         InitYuvResources(decoder_.originalWidth, decoder_.originalHeight);
         
         // ✅ 检查 YUV 初始化是否成功
-        if (!yuvProgram_ || !texY_ || !texU_ || !texV_ || !yuvFbo_) {
+        if (!yuvProgram_ || !texY_[0] || !texU_[0] || !texV_[0] || !yuvFbo_) {
             DLOG("[ERROR] YUV resources initialization failed, falling back to sws_scale\n");
             CleanupYuvResources();
             useYuvShader_ = false;
@@ -649,7 +726,17 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
     if (!hasFbo) {
         DLOG("✗ Using CPU sws_scale path\n");
         useYuvShader_ = false;
-        
+
+        // ✅ 修复内存泄漏：GPU 路径在上面的 hasFbo 分支里已经创建过 texture_
+        //    （作为 FBO 的颜色附件）。如果 YUV 初始化失败回退到这里，下面会再
+        //    glGenTextures 一次并覆盖 texture_，前一个纹理就再也没人删除。
+        //    回退到 CPU 路径前先把它回收，避免每次 Load 泄漏一张 RGB 纹理。
+        if (texture_) {
+            DLOG("Releasing stale GPU texture %u before CPU fallback\n", texture_);
+            glDeleteTextures(1, &texture_);
+            texture_ = 0;
+        }
+
         AVPixelFormat swsPixFmt;
         
         // 检查 GL_OES_rgb8_rgba8 扩展
@@ -774,18 +861,16 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
 
         CleanupFFmpeg();
 
-        // 清理缓冲区
-        if (useYuvShader_) {
-            CleanupYuvResources();
-        }
-        else {
-            for (int i = 0; i < 3; i++) {
-                if (frameBuffer_[i]) {
-                    av_free(frameBuffer_[i]);
-                    frameBuffer_[i] = nullptr;
-                }
+        // 清理缓冲区：两套缓冲都无条件清理（对 nullptr 安全），不再依赖
+        // useYuvShader_ 标志，避免标志与实际分配不一致时残留一块内存。
+        CleanupYuvResources();
+        for (int i = 0; i < 3; i++) {
+            if (frameBuffer_[i]) {
+                av_free(frameBuffer_[i]);
+                frameBuffer_[i] = nullptr;
             }
         }
+        useYuvShader_ = false;
 
         // 重置缓冲区状态，防止后续 UpdateTexture() 访问无效指针
         readyBuffer_.store(-1, std::memory_order_release);
@@ -798,6 +883,7 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
         }
 
         isLoaded_ = false;
+        currentPtsMs_.store(-1, std::memory_order_relaxed);
         currentVideoPath_ = "";
         width_ = 0;
         height_ = 0;
@@ -932,12 +1018,19 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
         }
 
         if (useYuvShader_) {
+            auto uploadStart = std::chrono::steady_clock::now();
+
             // 检查 YUV 缓冲区指针
             if (!planeY_[ready] || !planeU_[ready] || !planeV_[ready]) {
                 DLOG("[ERROR] UpdateTexture: YUV buffer %d is null\n", ready);
                 readyBuffer_.store(-1, std::memory_order_release);
                 return;
             }
+
+            // ✅ 纹理轮换：这一帧写进「上一帧绘制没用过」的下一组。
+            //    直接写回同一组时，驱动会在 glTexSubImage2D 里等上一帧的
+            //    GPU 采样结束（隐式同步），实测把 UI 卡在 40fps。
+            const int uploadSet = (texSet_ + 1) % kYuvTexSets;
 
             // 上传 Y/U/V 到三个纹理
 #ifdef DESKTOP
@@ -948,31 +1041,45 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
 
 // ✅ 修复3：Y 平面上传使用原始分辨率（纹理本身就是按原始尺寸分配的）
             glActiveTexture(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D, texY_);
+            glBindTexture(GL_TEXTURE_2D, texY_[uploadSet]);
             glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
             decoder_.originalWidth, decoder_.originalHeight,
                 format, GL_UNSIGNED_BYTE, planeY_[ready]);
 
 // U/V 平面的 uvWidth_/uvHeight_ 在 InitYuvResources 中已经是原始尺寸的一半，保持不变
             glActiveTexture(GL_TEXTURE1);
-            glBindTexture(GL_TEXTURE_2D, texU_);
+            glBindTexture(GL_TEXTURE_2D, texU_[uploadSet]);
             glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, uvWidth_, uvHeight_,
                 format, GL_UNSIGNED_BYTE, planeU_[ready]);
 
             glActiveTexture(GL_TEXTURE2);
-            glBindTexture(GL_TEXTURE_2D, texV_);
+            glBindTexture(GL_TEXTURE_2D, texV_[uploadSet]);
             glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, uvWidth_, uvHeight_,
                 format, GL_UNSIGNED_BYTE, planeV_[ready]);
 
-            GLenum err = glGetError();
-            if (err != GL_NO_ERROR) {
-                DLOG("[ERROR] glTexSubImage2D (YUV) failed: 0x%x\n", err);
+            // 之后本帧的绘制（ImGui 的 draw callback）用这一组
+            texSet_ = uploadSet;
+
+            // ✅ 性能：glGetError 会打断驱动的命令流，只在调试开关下检查
+            if (showDebugInfo_) {
+                GLenum err = glGetError();
+                if (err != GL_NO_ERROR) {
+                    DLOG("[ERROR] glTexSubImage2D (YUV) failed: 0x%x\n", err);
+                }
             }
 
-            // 渲染到 FBO（GPU 自动将原始尺寸缩放到 width_×height_）
-            RenderYuvToRgbTexture();
+            // ✅ 优化：能直接给 ImGui 画时，不再做 FBO 合成；
+            //    只有着色器创建失败才回退到原来的 FBO 路径
+            if (!UseDirectYuvDraw()) {
+                RenderYuvToRgbTexture();
+            }
+
+            lastUploadMs_ = std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - uploadStart).count();
         }
         else {
+            auto uploadStart = std::chrono::steady_clock::now();
+
             // 原有 RGB 路径
             if (!frameBuffer_[ready]) {
                 DLOG("[ERROR] UpdateTexture: ready buffer %d is null\n", ready);
@@ -992,10 +1099,15 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
                 textureFormat_, textureType_,
                 frameBuffer_[ready]);
 
-            GLenum err = glGetError();
-            if (err != GL_NO_ERROR) {
-                DLOG("[ERROR] glTexSubImage2D failed: 0x%x\n", err);
+            if (showDebugInfo_) {
+                GLenum err = glGetError();
+                if (err != GL_NO_ERROR) {
+                    DLOG("[ERROR] glTexSubImage2D failed: 0x%x\n", err);
+                }
             }
+
+            lastUploadMs_ = std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - uploadStart).count();
         }
 
         // 交换缓冲区
@@ -1008,14 +1120,20 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
     // ============================================================================
 
     int Player::GetActualVideoPtsMs() const {
-        if (!isLoaded_ || !decoder_.frame) {
+        if (!isLoaded_) {
             return -1;
         }
-        if (decoder_.frame->pts == AV_NOPTS_VALUE) {
-            return -1;
+        // 只读解码线程发布出来的快照，不去碰 decoder_.frame（跨线程读会有竞态）
+        return currentPtsMs_.load(std::memory_order_relaxed);
+    }
+
+    void Player::UpdateCurrentPtsFromFrame() {
+        if (!decoder_.frame || decoder_.frame->pts == AV_NOPTS_VALUE) {
+            currentPtsMs_.store(-1, std::memory_order_relaxed);
+            return;
         }
         double positionSec = decoder_.frame->pts * decoder_.timeBase;
-        return (int)(positionSec * 1000);
+        currentPtsMs_.store((int)(positionSec * 1000.0), std::memory_order_relaxed);
     }
 
     int Player::GetExpectedVideoMs() const {
@@ -1047,6 +1165,14 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
 
         int expectedPos = GetExpectedVideoMs();
         return videoPos - expectedPos;
+    }
+
+    int Player::GetDisplayDiffMs() const {
+        int diff = GetDiffMs();
+        if (steadyDiffValid_) {
+            return diff - steadyDiffMs_;
+        }
+        return diff;
     }
 
     double Player::GetCurrentFPS() const {
@@ -1144,6 +1270,11 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
 
             int lastAudioPosForClock = -1;  // 用于检测音频位置变化
 
+            // ✅ 帧节奏：按「上一帧目标时间 + 1/fps」推进，
+            //    而不是「解码完再 sleep(1/fps)」——后者会把解码耗时也叠加进周期，
+            //    导致实际产出低于源帧率，然后靠「追赶模式」突发补帧，UI 来不及取就丢帧。
+            auto nextFrameDue = std::chrono::steady_clock::now();
+
             while (!shouldStop_.load(std::memory_order_acquire)) {
 
                 // 步骤 1：校准期望时钟
@@ -1158,9 +1289,23 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
                             - std::chrono::milliseconds(currentAudioPos * 1000);
                         lastAudioPosForClock = currentAudioPos;
 
+                        // ✅ 音频时钟只有整秒精度，而且这个值到达的时刻带一个固定相位，
+                        //    于是 expectedPos 会长期比真实音频位置慢一个固定量，
+                        //    diff 就会长期偏正（实测 +500~800ms，但实际音画是同步的）。
+                        //    这里用每次秒跳变时的 diff 做慢速平均，把这段稳态偏差分离出来
+                        //    —— 只用于显示，不参与 seek / 追赶判断。
+                        int freshDiff = GetDiffMs();
+                        if (!steadyDiffValid_) {
+                            steadyDiffMs_ = freshDiff;
+                            steadyDiffValid_ = true;
+                        } else {
+                            steadyDiffMs_ += (freshDiff - steadyDiffMs_) / 8;
+                        }
+
                         if (showDebugInfo_) {
-                            DLOG("[CLOCK] audioPos updated: %ds, recalibrated playStartTime_\n",
-                                currentAudioPos);
+                            DLOG("[CLOCK] audioPos updated: %ds, recalibrated playStartTime_ "
+                                 "(diff=%+dms, steady=%+dms)\n",
+                                currentAudioPos, freshDiff, steadyDiffMs_);
                         }
                     }
                 }
@@ -1359,12 +1504,24 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
                     fpsCalcStartTime_ = now;
                 }
 
-                // 步骤 8：帧率控制延迟
+                // 步骤 8：帧率控制（绝对时间轴，避免累积漂移）
                 bool shouldDelay = GetShouldDelay();
 
-                if (shouldDelay && fps_ > 0) {
-                    int delayMs = (int)(1000.0 / fps_);
-                    std::this_thread::sleep_for(std::chrono::milliseconds(delayMs));
+                if (shouldDelay && fps_ > 0.0) {
+                    const auto frameInterval = std::chrono::microseconds(
+                        (long long)(1000000.0 / fps_ + 0.5));
+                    nextFrameDue += frameInterval;
+
+                    auto nowDue = std::chrono::steady_clock::now();
+                    if (nextFrameDue > nowDue) {
+                        std::this_thread::sleep_until(nextFrameDue);
+                    } else if (nowDue - nextFrameDue > frameInterval) {
+                        // 已经落后超过一整帧：重新对齐，不要连续突发补帧
+                        nextFrameDue = nowDue;
+                    }
+                } else {
+                    // 处于追赶/关闭延迟状态时，下次恢复延迟从当前时刻重新起算
+                    nextFrameDue = std::chrono::steady_clock::now();
                 }
 
                 // 步骤 9：调试日志输出
@@ -1374,7 +1531,7 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
                         int expectedPos = GetExpectedVideoMs();
                         int diffMs = GetDiffMs();
 
-                        DLOG("[FRAME %d] videoPos=%dms expectedPos=%dms diff=%+dms | "
+                        DLOG("[FRAME %d] videoPos=%dms expectedPos=%dms diff=%+dms steady=%+dms | "
                             "audioPos=%ds | diffOffset=%+dms | "
                             "displayed=%d skipped=%d fps=%.2f | "
                             "shouldDelay=%s disableFrameDelay=%s disableFrameDelayUntilSync=%s | "
@@ -1383,6 +1540,7 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
                             videoPos,
                             expectedPos,
                             diffMs,
+                            steadyDiffValid_ ? steadyDiffMs_ : 0,
                             GetAudioPositionS(),
                             diffOffsetMs_,
                             displayedFrames_,
@@ -1426,6 +1584,7 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
                 int ret = avcodec_receive_frame(decoder_.videoCodecCtx, decoder_.frame);
 
                 if (ret == 0) {
+                    UpdateCurrentPtsFromFrame();
                     return true;
                 }
 
@@ -1489,6 +1648,7 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
             int ret = avcodec_receive_frame(decoder_.videoCodecCtx, decoder_.frame);
 
             if (ret == 0) {
+                UpdateCurrentPtsFromFrame();
                 return true;  // ✅ 成功输出缓冲帧
             }
 
@@ -1532,41 +1692,32 @@ static PFN_DELETEFRAMEBUFFERS mali_glDeleteFramebuffers = nullptr;
         }
 
         // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-        // 场景 2：视频落后但在容忍范围内（diff < 0 且在 diffOffsetMs_ 内）
-        //        → 禁用帧延迟，让视频全速播放追上音频
+        // 场景 2/3/4：容忍范围内的追赶开关，带迟滞（hysteresis）
+        //
+        // 原来的写法是「diff < 0 就解除节流、|diff| < 10 就恢复」，
+        // 而 diff 本身就在 0 附近抖动，于是逐帧来回翻：
+        // 解码线程一会儿全速跑（产出 70+fps 突发）、一会儿又 sleep，
+        // UI 每帧只取走一帧，多出来的就被三缓冲覆盖 —— 这就是丢帧的来源。
+        // 现在只有落后超过 60ms 才进入追赶，回到 20ms 以内才退出，
+        // 稳态下节流保持不变，产出平稳，丢帧自然消失。
         // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-        if (diffMs < 0 && abs(diffMs) <= diffOffsetMs_) {
-            if (!disableFrameDelayUntilSync_) {
-                DLOG("[SYNC] diff=%+dms (within tolerance), video behind, disabling delay to catch up\n", diffMs);
+        // 音频进度只有 1Hz，expectedPos 本身就是阶梯，diff 在 ±100ms 内来回属于正常；
+        // 阈值太小会不停误触发追赶，而追赶在 60Hz 显示上只能靠「多解码再丢弃」，
+        // 结果就是成片丢帧。这里把阈值放到 150ms，只在真正跑偏时才追赶。
+        const int kCatchUpEnterMs = 150;
+        const int kCatchUpExitMs = 50;
+
+        if (!disableFrameDelayUntilSync_) {
+            if (diffMs < -kCatchUpEnterMs) {
+                DLOG("[SYNC] diff=%+dms, behind > %dms, disabling delay to catch up\n",
+                    diffMs, kCatchUpEnterMs);
                 disableFrameDelayUntilSync_ = true;
             }
-            return;
-        }
-
-        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-        // 场景 3：基本同步（diff 接近 0，比如 ±10ms 内）
-        //        → 恢复正常帧延迟
-        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-        if (abs(diffMs) < 10) {
-            if (disableFrameDelayUntilSync_) {
-                DLOG("[SYNC] diff=%+dms, synced, re-enabling delay\n", diffMs);
+        } else {
+            if (diffMs > -kCatchUpExitMs) {
+                DLOG("[SYNC] diff=%+dms, caught up, re-enabling delay\n", diffMs);
                 disableFrameDelayUntilSync_ = false;
             }
-            return;
-        }
-
-        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-        // 场景 4：视频超前但在容忍范围内（diff > 0 且在 diffOffsetMs_ 内）
-        //        → 什么都不做，让正常延迟自然减速同步
-        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-        if (diffMs > 0 && abs(diffMs) <= diffOffsetMs_) {
-            // 视频快了但不离谱，靠正常的帧延迟自然减速
-            // 如果之前在追赶，确保恢复延迟
-            if (disableFrameDelayUntilSync_) {
-                DLOG("[SYNC] diff=%+dms (within tolerance), video ahead, restoring delay\n", diffMs);
-                disableFrameDelayUntilSync_ = false;
-            }
-            return;
         }
     }
 
@@ -1778,6 +1929,8 @@ void Player::StepBackward() {
         disableFrameDelayUntilSync_ = false;
         pausedPositionMs_ = 0;
         inAutoDecodeOnlyMode_ = false;
+        steadyDiffValid_ = false;
+        steadyDiffMs_ = 0;
     }
 
     // ============================================================================

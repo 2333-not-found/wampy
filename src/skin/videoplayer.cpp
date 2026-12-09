@@ -3,9 +3,16 @@
 #include "util/direntry.h"
 #include "util/util.h"
 #include <algorithm>
+#include <cstddef>
 #include <libintl.h>
 #include <sys/stat.h>
 #include <dirent.h>
+
+#ifdef DESKTOP
+#include <GL/gl.h>
+#else
+#include <GLES2/gl2.h>
+#endif
 
 // ============================================================================
 // 匿名命名空间：内部数据结构和辅助函数（外部不可见）
@@ -265,6 +272,77 @@ namespace {
         }
 
         return entries;
+    }
+
+    // ----------------------------------------------------------------------------
+    // 视频画面绘制
+    //
+    // ✅ 优化：GPU(YUV) 模式下不再经过「解码帧 → 800x600 RGB 纹理 → ImGui 再采样」
+    //    这一整遍离屏合成，而是在 ImGui 的绘制批次里用一个 YUV 着色器直接画到
+    //    最终帧缓冲上：
+    //      · 顶点/UV 复用 ImGui 自己的 ImDrawVert 数据（位置、裁剪完全一致）；
+    //      · 投影矩阵从 ImGui 后端程序里原样拷来，所以不需要关心本机的旋转/原点；
+    //      · 画完插入 ImDrawCallback_ResetRenderState，把状态还给 ImGui。
+    //    这样每帧少一次全屏写 + 一次全屏采样，GPU 填充率紧张的 Mali 上收益最大。
+    // ----------------------------------------------------------------------------
+    void BindYuvShaderForImGui(const ImDrawList*, const ImDrawCmd* cmd) {
+        auto* player = static_cast<VideoPlayer::Player*>(cmd->UserCallbackData);
+        if (player == nullptr || !player->UseDirectYuvDraw()) {
+            return;
+        }
+
+        // 1) 拿到 ImGui 后端当前的投影矩阵（它自己按 DisplaySize 算好的）
+        GLint imguiProgram = 0;
+        glGetIntegerv(GL_CURRENT_PROGRAM, &imguiProgram);
+
+        GLfloat proj[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        if (imguiProgram != 0) {
+            GLint loc = glGetUniformLocation((GLuint)imguiProgram, "ProjMtx");
+            if (loc >= 0) {
+                glGetUniformfv((GLuint)imguiProgram, loc, proj);
+            }
+        }
+
+        // 2) 换成 YUV 程序，设置同一套投影与三个采样器
+        glUseProgram(player->GetYuvProgram());
+        glUniformMatrix4fv(player->GetYuvProjLoc(), 1, GL_FALSE, proj);
+        glUniform1i(player->GetYuvLocY(), 0);
+        glUniform1i(player->GetYuvLocU(), 1);
+        glUniform1i(player->GetYuvLocV(), 2);
+
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, player->GetYuvTexU());
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, player->GetYuvTexV());
+        glActiveTexture(GL_TEXTURE0);   // 后端会把画面纹理绑到 0 号单元（= Y 平面）
+
+        // 3) 顶点来自 ImGui 当前绑定的 VBO，按 ImDrawVert 布局重新指向
+        GLint posLoc = player->GetYuvPosLoc();
+        GLint uvLoc = player->GetYuvUvLoc();
+        if (posLoc >= 0) {
+            glEnableVertexAttribArray((GLuint)posLoc);
+            glVertexAttribPointer((GLuint)posLoc, 2, GL_FLOAT, GL_FALSE, sizeof(ImDrawVert),
+                                  (const GLvoid*)offsetof(ImDrawVert, pos));
+        }
+        if (uvLoc >= 0) {
+            glEnableVertexAttribArray((GLuint)uvLoc);
+            glVertexAttribPointer((GLuint)uvLoc, 2, GL_FLOAT, GL_FALSE, sizeof(ImDrawVert),
+                                  (const GLvoid*)offsetof(ImDrawVert, uv));
+        }
+    }
+
+    void DrawVideoImage(ImDrawList* drawList, VideoPlayer::Player& player, ImVec2 pMin, ImVec2 pMax) {
+        if (drawList == nullptr) {
+            return;
+        }
+
+        if (player.UseDirectYuvDraw()) {
+            drawList->AddCallback(BindYuvShaderForImGui, &player);
+            drawList->AddImage((void*)(intptr_t)player.GetYuvTexY(), pMin, pMax);
+            drawList->AddCallback(ImDrawCallback_ResetRenderState, nullptr);
+        } else {
+            drawList->AddImage((void*)(intptr_t)player.GetDisplayTexture(), pMin, pMax);
+        }
     }
 
 } // anonymous namespace
@@ -703,11 +781,17 @@ void Skin::TabVideoPlayer() {
         // ✅ 修复：第 2 行（避免 video=-1ms 闪烁）
         int videoPos = videoPlayer.GetVideoPositionMs();
         int audioPos = videoPlayer.GetAudioPositionS();
-        int diffMs = videoPlayer.GetDiffMs();
+        // ✅ 用扣除「音频时钟稳态锚定偏差」后的 diff 显示，否则音画同步时也会长期显示 +500~800ms
+        int diffMs = videoPlayer.GetDisplayDiffMs();
 
         if (videoPos >= 0) {
-            ImGui::Text("video=%dms  audio=%ds  diff=%+dms",
-                videoPos, audioPos, diffMs);
+            if (videoPlayer.HasSteadyDiff()) {
+                ImGui::Text("video=%dms  audio=%ds  diff=%+dms  (audio clock offset %+dms)",
+                    videoPos, audioPos, diffMs, videoPlayer.GetSteadyDiffMs());
+            } else {
+                ImGui::Text("video=%dms  audio=%ds  diff=%+dms",
+                    videoPos, audioPos, diffMs);
+            }
         }
         else {
             ImGui::Text("video=<waiting>  audio=%ds  diff=0ms", audioPos);
@@ -718,6 +802,12 @@ void Skin::TabVideoPlayer() {
             videoPlayer.GetDisplayedFrames(),
             videoPlayer.GetSkippedFrames(),
             videoPlayer.GetCurrentFPS());
+
+        // ✅ 方便验证优化效果：UI 帧率 + 本帧贴图上传耗时
+        ImGui::Text("UI: %.1f FPS  (%.2f ms/frame)  upload=%.2f ms",
+            ImGui::GetIO().Framerate,
+            1000.0f / (ImGui::GetIO().Framerate > 0.0f ? ImGui::GetIO().Framerate : 1.0f),
+            videoPlayer.GetUploadMs());
 
         // 第 4 行：延迟状态
         bool shouldDelay = videoPlayer.GetShouldDelay();
@@ -854,7 +944,7 @@ void Skin::TabVideoPlayer() {
     // ========================================================================
     // 视频画面（带可见性检测）
     // ========================================================================
-    if (videoPlayer.IsLoaded() && videoPlayer.GetTexture()) {
+    if (videoPlayer.IsLoaded() && videoPlayer.GetDisplayTexture()) {
         ImGui::Separator();
         ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 10);
 
@@ -875,7 +965,10 @@ void Skin::TabVideoPlayer() {
         videoPlayer.SetVideoVisible(visible);
 
         if (visible) {
-            ImGui::Image((void*)(intptr_t)videoPlayer.GetTexture(), ImVec2(displayWidth, displayHeight));
+            ImVec2 imagePos = ImGui::GetCursorScreenPos();
+            ImGui::Dummy(ImVec2(displayWidth, displayHeight));
+            DrawVideoImage(ImGui::GetWindowDrawList(), videoPlayer,
+                imagePos, ImVec2(imagePos.x + displayWidth, imagePos.y + displayHeight));
 
             if (ImGui::IsItemClicked()) {
                 videoFullscreen = true;
@@ -905,7 +998,7 @@ void Skin::TabVideoPlayer() {
 }
 
 void Skin::DrawFullscreenVideo() {
-    if (!videoPlayer.IsLoaded() || !videoPlayer.GetTexture()) {
+    if (!videoPlayer.IsLoaded() || !videoPlayer.GetDisplayTexture()) {
         videoFullscreen = false;
         return;
     }
@@ -939,8 +1032,7 @@ void Skin::DrawFullscreenVideo() {
     ImVec2 videoMin(windowPos.x + offsetX, windowPos.y + offsetY);
     ImVec2 videoMax(windowPos.x + offsetX + displayWidth, windowPos.y + offsetY + displayHeight);
 
-    drawList->AddImage((void*)(intptr_t)videoPlayer.GetTexture(),
-        videoMin, videoMax, ImVec2(0, 0), ImVec2(1, 1));
+    DrawVideoImage(drawList, videoPlayer, videoMin, videoMax);
 
     // 检测点击退出
     ImGui::SetCursorPos(ImVec2(0, 0));

@@ -98,6 +98,20 @@ namespace VideoPlayer {
 
         // === 获取信息 ===
         GLuint GetTexture() const { return texture_; }
+        // ✅ 直接绘制用：YUV 模式返回 Y 平面纹理（供 ImGui 的 draw callback 采样），
+        //    CPU 模式仍返回 FBO/RGB 纹理
+        GLuint GetDisplayTexture() const { return useYuvShader_ ? texY_[texSet_] : texture_; }
+        bool UseDirectYuvDraw() const { return useYuvShader_ && imguiYuvProgram_ != 0; }
+        GLuint GetYuvProgram() const { return imguiYuvProgram_; }
+        GLuint GetYuvTexY() const { return texY_[texSet_]; }
+        GLuint GetYuvTexU() const { return texU_[texSet_]; }
+        GLuint GetYuvTexV() const { return texV_[texSet_]; }
+        GLint GetYuvProjLoc() const { return imguiProjLoc_; }
+        GLint GetYuvPosLoc() const { return imguiPosLoc_; }
+        GLint GetYuvUvLoc() const { return imguiUvLoc_; }
+        GLint GetYuvLocY() const { return imguiLocY_; }
+        GLint GetYuvLocU() const { return imguiLocU_; }
+        GLint GetYuvLocV() const { return imguiLocV_; }
         int GetWidth() const { return width_; }
         int GetHeight() const { return height_; }
         double GetFPS() const { return fps_; }
@@ -119,7 +133,15 @@ namespace VideoPlayer {
         int GetExpectedVideoMs() const;      // 期望位置 (expectedVideoPos)
         int GetAudioPositionS() const;       // 音频位置（秒）
         int GetDiffMs() const;               // diff = videoPos - expectedVideoPos
+        // ✅ 显示用：扣除音频时钟的稳态锚定偏差后的 diff。
+        //    Hagoromo 的播放位置只有整秒精度，且值到达时刻带固定相位，
+        //    直接显示原始 diff 会长期偏 +500~800ms（实际音画是同步的）。
+        int GetDisplayDiffMs() const;
+        int GetSteadyDiffMs() const { return steadyDiffMs_; }
+        bool HasSteadyDiff() const { return steadyDiffValid_; }
         double GetCurrentFPS() const;
+        // ✅ 诊断：上一帧把画面传上 GPU 花的时间（毫秒，UI 线程侧）
+        double GetUploadMs() const { return lastUploadMs_; }
 
         // === 配置 ===
         void SetEnableFrameskip(bool enable) { enableFrameskip_ = enable; }
@@ -173,6 +195,7 @@ namespace VideoPlayer {
         void CleanupFFmpeg();
         void DoSeekToFrame(int64_t targetMs);
         int GetActualVideoPtsMs() const;
+        void UpdateCurrentPtsFromFrame();
         void CalculateRenderDimensions();
         void UpdateAutoDecodeOnlyState();
         bool CopyCurrentFrameToReadyBuffer();   // 将当前帧写入三重缓冲并标记 ready
@@ -216,11 +239,21 @@ namespace VideoPlayer {
         int yStride_, uStride_, vStride_;
         int uvWidth_, uvHeight_;
 
-        GLuint texY_, texU_, texV_;
+        // ✅ 纹理多缓冲：上传总是写「上一帧绘制没用过」的那一组，
+        //    否则 glTexSubImage2D 会等上一帧的 GPU 采样结束（隐式同步），
+        //    实测能把 UI 卡在 40fps。
+        static const int kYuvTexSets = 3;
+        GLuint texY_[kYuvTexSets], texU_[kYuvTexSets], texV_[kYuvTexSets];
+        int texSet_;   // 当前这一帧刚上传、绘制要用的那一组
         GLuint yuvFbo_;
         GLuint yuvProgram_;
         GLuint yuvVbo_;  // ✅ 静态 VBO 避免每帧创建
         GLint locY_, locU_, locV_;
+
+        // ✅ 直接给 ImGui 绘制用的 YUV 程序（省掉中间 FBO 的一次全屏合成）
+        GLuint imguiYuvProgram_;
+        GLint imguiProjLoc_, imguiPosLoc_, imguiUvLoc_;
+        GLint imguiLocY_, imguiLocU_, imguiLocV_;
 
         std::atomic<int> writingBuffer_;
         std::atomic<int> readyBuffer_;      // 写完等待主线程读取的索引（-1表示无）
@@ -237,6 +270,14 @@ namespace VideoPlayer {
         std::chrono::steady_clock::time_point fpsCalcStartTime_;
         int fpsFrameCount_;
         double currentFPS_;
+        double lastUploadMs_;
+        // ✅ 解码线程写、UI 线程读：避免直接去读 decoder_.frame（avcodec_receive_frame
+        //    每帧都会先 av_frame_unref，pts 会短暂变成 AV_NOPTS_VALUE，
+        //    造成调试面板 "Waiting for valid frame" 闪烁）
+        std::atomic<int> currentPtsMs_;
+        // 音频时钟的稳态偏差估计（只用于显示，不参与 seek/追赶决策）
+        int steadyDiffMs_;
+        bool steadyDiffValid_;
 
         // 同步（基于系统时钟）
         std::chrono::steady_clock::time_point playStartTime_;
