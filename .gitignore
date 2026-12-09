@@ -32,3 +32,8 @@ ss/*
 *.csv
 *.ttf
 docs
+
+# local ffmpeg source/build cache
+/libs/ffmpeg/*
+!/libs/ffmpeg/CMakeLists.txt
+/libs/ffmpeg-*.tar.xz

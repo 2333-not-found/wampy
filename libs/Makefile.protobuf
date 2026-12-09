@@ -11,12 +11,15 @@ protobuf/configure:
 
 protobuf/build-$(ARCH)/bin/protoc:
 	cd protobuf && \
+	(cd third_party/googletest && autoreconf -f -i) && \
+	if [ -f Makefile ]; then make distclean || true; fi && \
     ./configure --disable-shared --prefix=`pwd`/build-$(ARCH) && \
     make -j6 && \
     make install
 
 protobuf/build-arm/bin/protoc:
 	cd protobuf && \
+	(cd third_party/googletest && autoreconf -f -i) && \
 	make clean && \
 	export CC=/x-tools/armv5-unknown-linux-gnueabihf/bin/armv5-unknown-linux-gnueabihf-gcc && \
 	export CXX=/x-tools/armv5-unknown-linux-gnueabihf/bin/armv5-unknown-linux-gnueabihf-g++ && \

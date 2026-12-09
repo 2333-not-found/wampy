@@ -1,4 +1,5 @@
-FROM 192.168.10.102:5000/unknown/nw-crosstool:a032942e622f
+ARG BASE_IMAGE=nw-crosstool:latest
+FROM ${BASE_IMAGE}
 ARG CMAKE_RELEASE_VERSION=3.25.3
 ENV CMAKE_RELEASE_VERSION=$CMAKE_RELEASE_VERSION
 RUN apt-get build-dep qtbase5-dev -y && \

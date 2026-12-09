@@ -1,12 +1,12 @@
-REGISTRY=192.168.10.102:5000/unknown/
-CROSSTOOL_TAG=a032942e622f
-CROSSTOOL_IMAGE=$(REGISTRY)nw-crosstool:$(CROSSTOOL_TAG)
+REGISTRY ?=
+CROSSTOOL_TAG ?= latest
+CROSSTOOL_IMAGE ?= nw-crosstool:$(CROSSTOOL_TAG)
 DOCKER=docker run -it --rm -v `pwd`:`pwd` -w `pwd` $(CROSSTOOL_IMAGE)
 #DEVICE_SERIAL=-s 10458B75388765
 ADB=adb $(DEVICE_SERIAL) wait-for-device
-IMAGE=$(REGISTRY)wampy-builder:431e19f2ebb6
-IMAGE_CLANG=$(REGISTRY)wampy-builder-clang:431e19f2ebb6
-IMAGE_DIGITAL_CLOCK=$(REGISTRY)wampy-builder-digital-clock:431e19f2ebb6
+IMAGE ?= wampy-builder:latest
+IMAGE_CLANG ?= wampy-builder-clang:latest
+IMAGE_DIGITAL_CLOCK ?= wampy-builder-digital-clock:latest
 DOCKER_BUILDER=docker run -it --rm -v `pwd`:`pwd` -w `pwd` $(IMAGE)
 DOCKER_DIGITAL_CLOCK=docker run -it --rm -v `pwd`:`pwd` -w `pwd` -u `id -u`:`id -g` $(IMAGE_DIGITAL_CLOCK)
 PRODUCT=wampy
@@ -14,12 +14,13 @@ VENDOR=/system/vendor/unknown321
 INSTALL=install/arm
 UPX=nw-installer/tools/upx/upx/upx
 ECHO=/usr/bin/echo
+IMAGES ?= ../images/wampy-images.tar
 
 prepare:
 	$(MAKE) -C nw-installer/crosstool IMAGE=$(CROSSTOOL_IMAGE)
 
 docker: docker_digital_clock docker_pstserver
-	cat Dockerfile | docker image build -t $(IMAGE) -
+	@docker image inspect $(IMAGE) >/dev/null 2>&1 || (cat Dockerfile | docker image build -t $(IMAGE) -)
 
 docker_digital_clock:
 	$(MAKE) -C digital_clock IMAGE_DIGITAL_CLOCK=$(IMAGE_DIGITAL_CLOCK) docker
@@ -35,7 +36,7 @@ build:
 	make install && \
 	./$(PRODUCT)
 
-build-arm:
+build-arm: docker prepare deps-core sysroot ffmpeg
 	make -C server/armv5-unknown-linux-gnueabihf/
 	docker run -it --rm \
 		-v `pwd`:`pwd` -w `pwd` \
@@ -54,6 +55,33 @@ build-arm:
 deps:
 	make -C libs
 
+llusbdac:
+	$(MAKE) -C libs llusbdac
+
+sysroot:
+	$(MAKE) -C libs sysroot
+
+deps-core:
+	make -C libs deps-core
+
+ffmpeg:
+	$(MAKE) -C libs -f Makefile.ffmpeg
+
+offline-load-images:
+	docker load -i $(IMAGES)
+
+offline-check:
+	@for i in nw-crosstool:latest wampy-builder:latest wampy-builder-clang:latest wampy-builder-digital-clock:latest; do \
+		docker image inspect $$i >/dev/null 2>&1 || { echo "missing image $$i"; exit 1; }; \
+	done
+	@test -f libs/NW_WM_FW.UPG || { echo "missing libs/NW_WM_FW.UPG"; exit 1; }
+	@test -d libs/sysroot || { echo "missing libs/sysroot"; exit 1; }
+	@test -f libs/ffmpeg-8.1.1.tar.xz || { echo "missing ffmpeg tarball"; exit 1; }
+	@test -f server/Qt-5.3.2.tar.gz || { echo "missing Qt tarball"; exit 1; }
+	@echo "offline inputs OK"
+
+offline-build: offline-check build-arm
+
 push:
 	timeout 1s $(ADB) shell echo "device connected"
 	$(ADB) push install/arm/bin/$(PRODUCT) $(VENDOR)/bin/
@@ -66,7 +94,7 @@ push:
 	$(MAKE) -C server push
 
 nw-installer/installer/userdata.tar.gz: LICENSE_3rdparty qr.bmp qrDonate.bmp
-	$(MAKE) -C nw-installer prepare
+	$(MAKE) -C nw-installer IMAGE=$(CROSSTOOL_IMAGE) prepare
 	cp $(INSTALL)/bin/$(PRODUCT) installer/
 	bash -c "cp $(INSTALL)/lib/libMagick{++,Core,Wand}-7.Q8HDRI.so installer/"
 	cp $(INSTALL)/lib/libjpeg.so.62.4.0 installer/
@@ -94,7 +122,7 @@ nw-installer/installer/userdata.tar.gz: LICENSE_3rdparty qr.bmp qrDonate.bmp
 	$(MAKE) -C dmp_feature IMAGE=$(IMAGE_CLANG)
 	cp dmp_feature/libdmp_feature.so installer/
 	$(UPX) -qqq --best installer/pstserver
-	$(MAKE) -C tl all
+	$(MAKE) -C tl run
 	cp tl/tl.tar.gz installer/
 	cp tl/locales.tar.gz installer/
 	cp libs/llusbdac/llusbdac/llusbdac.ko_bbdmp5 installer/
@@ -153,14 +181,14 @@ nw-installer/installer/userdata.uninstaller.tar.gz:
 		run.sh
 
 release-clean:
-	$(MAKE) -C nw-installer OUTFILE=$(PRODUCT).exe APPNAME=$(PRODUCT) clean
+	$(MAKE) -C nw-installer IMAGE=$(CROSSTOOL_IMAGE) OUTFILE=$(PRODUCT).exe APPNAME=$(PRODUCT) clean
 	-rm -rf release
 
-release: release-clean build-arm server nw-installer/installer/userdata.tar.gz nw-installer/installer/userdata.uninstaller.tar.gz
+release: release-clean build-arm llusbdac server nw-installer/installer/userdata.tar.gz nw-installer/installer/userdata.uninstaller.tar.gz
 	mkdir -p release/
 	cp $(INSTALL)/bin/$(PRODUCT).debug release/
 	# first, build and move uninstaller upgs
-	$(MAKE) -C nw-installer OUTFILE=$(PRODUCT).uninstaller.exe APPNAME=$(PRODUCT)-uninstaller A30=0 WM1AZ=1 ZX300=1 DMPZ1=0 USERDATA_FILENAME=userdata.uninstaller.tar.gz build
+	$(MAKE) -C nw-installer IMAGE=$(CROSSTOOL_IMAGE) OUTFILE=$(PRODUCT).uninstaller.exe APPNAME=$(PRODUCT)-uninstaller A30=0 WM1AZ=1 ZX300=1 DMPZ1=0 USERDATA_FILENAME=userdata.uninstaller.tar.gz build
 	mkdir -p release/uninstaller
 	cd nw-installer/installer/a50z/ && tar -czvf ../../../release/uninstaller/a50z.uninstaller.tar.gz NW_WM_FW.UPG && rm NW_WM_FW.UPG
 	cd nw-installer/installer/nw-a40/ && tar -czvf ../../../release/uninstaller/nw-a40.uninstaller.tar.gz NW_WM_FW.UPG && rm NW_WM_FW.UPG
@@ -169,9 +197,9 @@ release: release-clean build-arm server nw-installer/installer/userdata.tar.gz n
 	cd nw-installer/installer/nw-wm1a/ && tar -czvf ../../../release/uninstaller/nw-wm1az.uninstaller.tar.gz NW_WM_FW.UPG && rm NW_WM_FW.UPG
 	cd nw-installer/installer/walkmanOne/ && tar -czvf ../../../release/uninstaller/walkmanOne.uninstaller.tar.gz NW_WM_FW.UPG && rm NW_WM_FW.UPG
 	# second, build installer upgs
-	$(MAKE) -C nw-installer OUTFILE=$(PRODUCT).exe APPNAME=$(PRODUCT) A30=0 WM1AZ=1 ZX300=1 DMPZ1=0 build
+	$(MAKE) -C nw-installer IMAGE=$(CROSSTOOL_IMAGE) OUTFILE=$(PRODUCT).exe APPNAME=$(PRODUCT) A30=0 WM1AZ=1 ZX300=1 DMPZ1=0 build
 	# next, build Windows installer (with uninstaller included)
-	$(MAKE) -C nw-installer OUTFILE=$(PRODUCT).exe APPNAME=$(PRODUCT) A30=1 A40MOD_ONLY=1 A30MOD_ONLY=1 WM1AZ=1 ZX300=1 DMPZ1=0 win
+	$(MAKE) -C nw-installer IMAGE=$(CROSSTOOL_IMAGE) OUTFILE=$(PRODUCT).exe APPNAME=$(PRODUCT) A30=1 A40MOD_ONLY=1 A30MOD_ONLY=1 WM1AZ=1 ZX300=1 DMPZ1=0 win
 	# finally, move installer upg and exe files
 	mkdir -p release/installer/
 	cd nw-installer/installer/a50z/ && tar -czvf ../../../release/installer/a50z.tar.gz NW_WM_FW.UPG

@@ -2,10 +2,12 @@ IMAGE_DIGITAL_CLOCK ?= wampy-builder-digital-clock
 DOCKER_DIGITAL_CLOCK=docker run -it --rm -v `pwd`:`pwd` -w `pwd` -u `id -u`:`id -g` $(IMAGE_DIGITAL_CLOCK)
 
 prepare:
-	cat Dockerfile | docker image build -t $(IMAGE_DIGITAL_CLOCK) -
-	wget -O master.zip https://github.com/unknown321/ipod_theme/archive/refs/heads/master.zip
-	unzip -o master.zip
-	mv ipod_theme-master ipod_theme
+	@docker image inspect $(IMAGE_DIGITAL_CLOCK) >/dev/null 2>&1 || (cat Dockerfile | docker image build -t $(IMAGE_DIGITAL_CLOCK) -)
+	@if [ ! -d ipod_theme ]; then \
+		[ -f master.zip ] || wget -O master.zip https://github.com/unknown321/ipod_theme/archive/refs/heads/master.zip; \
+		unzip -o master.zip; \
+		mv ipod_theme-master ipod_theme; \
+	fi
 
 docker: prepare
 
@@ -74,6 +76,11 @@ digital_clock.tar.gz: yellow/0_big.jpg segments
 		segments-greylcd-regular
 	tar --list -f digital_clock.tar.gz blue/5_medium.jpg
 
-run: digital_clock.tar.gz
+run:
+	@if [ -f digital_clock.tar.gz ]; then \
+		echo "using cached digital_clock.tar.gz"; \
+	else \
+		$(MAKE) prepare digital_clock.tar.gz; \
+	fi
 
 .DEFAULT_GOAL := run

@@ -1,8 +1,12 @@
 collect:
 	python3 tunings.py
 
-tunings.tar.gz: collect
-	tar -czvf tunings.tar.gz master_volume master_volume_dsd tone_control
+tunings.tar.gz:
+	@if [ -f $@ ]; then \
+		echo "using cached $@"; \
+	else \
+		python3 tunings.py && tar -czvf $@ master_volume master_volume_dsd tone_control; \
+	fi
 
 all: tunings.tar.gz
 

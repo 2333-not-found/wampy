@@ -1,4 +1,4 @@
-IMAGE=wampy-builder
+IMAGE ?= wampy-builder:latest
 DOCKER=docker run -it --rm -v `pwd`:`pwd` -w `pwd` $(IMAGE)
  
 ARM_CC=CC=/x-tools/armv5-unknown-linux-gnueabihf/bin/armv5-unknown-linux-gnueabihf-gcc
@@ -11,12 +11,16 @@ FFMPEG_VERSION=8.1.1
 # downloaded here. Keep the wrapper when replacing the directory.
 ffmpeg_get:
 	@if [ ! -f ffmpeg/configure ]; then \
-		wget https://ffmpeg.org/releases/ffmpeg-$(FFMPEG_VERSION).tar.xz && \
+		if [ -f ffmpeg-$(FFMPEG_VERSION).tar.xz ]; then \
+			echo "using cached ffmpeg tarball"; \
+		else \
+			wget https://ffmpeg.org/releases/ffmpeg-$(FFMPEG_VERSION).tar.xz; \
+		fi; \
 		tar xf ffmpeg-$(FFMPEG_VERSION).tar.xz && \
 		cp ffmpeg/CMakeLists.txt ffmpeg-$(FFMPEG_VERSION)/ 2>/dev/null || true; \
 		rm -rf ffmpeg && \
 		mv ffmpeg-$(FFMPEG_VERSION) ffmpeg && \
-		rm ffmpeg-$(FFMPEG_VERSION).tar.xz; \
+		echo "kept cached ffmpeg tarball"; \
 	fi
  
 ffmpeg/build-arm: ffmpeg_get

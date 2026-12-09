@@ -1,9 +1,9 @@
-IMAGE ?= $(REGISTRY)wampy-builder-clang:431e19f2ebb6
+IMAGE ?= wampy-builder-clang:latest
 DOCKER=docker run -t --rm
 NAME=dmp_feature
 
 docker:
-	cat Dockerfile | docker build --progress plain -t $(IMAGE) -
+	@docker image inspect $(IMAGE) >/dev/null 2>&1 || (cat Dockerfile | docker build --progress plain -t $(IMAGE) -)
 
 build:
 	$(DOCKER) \

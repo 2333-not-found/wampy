@@ -1,6 +1,7 @@
 # https://registry.khronos.org/OpenGL/api/
 
-IMAGE=wampy-builder
+IMAGE ?= wampy-builder:latest
+CROSSTOOL_IMAGE ?= nw-crosstool:latest
 DOCKER=docker run -it --rm -v `pwd`:`pwd` -w `pwd` $(IMAGE)
 
 ARM_CC=CC=/x-tools/armv5-unknown-linux-gnueabihf/bin/armv5-unknown-linux-gnueabihf-gcc
@@ -19,7 +20,7 @@ patch:
 alsa-lib/src:
 	make -C alsa-lib
 
-ImageMagick/build-x86: IMAGE='192.168.10.102:5000/unknown/nw-crosstool:a032942e622f'
+ImageMagick/build-x86: IMAGE=$(CROSSTOOL_IMAGE)
 ImageMagick/build-x86:
 	$(DOCKER) bash -c "\
 	cd ImageMagick && \
@@ -42,7 +43,7 @@ ImageMagick/build-x86:
 	make && \
 	make install"
 
-ImageMagick/build-arm: IMAGE=nw-crosstool
+ImageMagick/build-arm: IMAGE=$(CROSSTOOL_IMAGE)
 ImageMagick/build-arm:
 	$(DOCKER) bash -c "\
 	cd ImageMagick && \
@@ -147,10 +148,19 @@ llusbdac:
 	$(MAKE)	-f Makefile.llusbdac
 
 sysroot:
-	cd ../ && make -C nw-installer prepare
-	$(MAKE) -f Makefile.sysroot
+	@if [ -f sysroot/lib/libpstcore.so ]; then \
+		echo "sysroot already present, skipping"; \
+	else \
+		cd ../ && make -C nw-installer IMAGE=$(CROSSTOOL_IMAGE) prepare; \
+	fi
+	@if [ ! -f sysroot/lib/libpstcore.so ]; then \
+		$(MAKE) -f Makefile.sysroot; \
+	fi
 
 all: patch alsa-lib/src libjpeg magick protobuf llusbdac sqlite sysroot icu shine
+
+# enough for `make build-arm` (no kernel module, no sysroot rebuild)
+deps-core: patch alsa-lib/src libjpeg magick protobuf sqlite icu shine
 
 clean:
 	rm -rf libjpeg-turbo/build-*
